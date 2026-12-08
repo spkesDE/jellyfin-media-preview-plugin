@@ -1,5 +1,20 @@
 # Changelog
 
+## v12.7.0.0 - 2026-12-08
+
+### Fixes
+
+- fix(compat): open the menu entry and settings dialog on Chromium 79
+- fix(cards): find card images on engines without Selectors Level 4
+- fix(detail-preview): size the YouTube backdrop without container queries
+- fix(styles): keep focus and hover rules working on Chromium 79
+- fix(direct-play): start Direct Play with the saved mute and volume
+- fix(preview): play muted when the browser blocks sound
+- fix(cards): keep the last card in its row when a preview widens
+- fix(cards): keep a widened row aligned with the other rows
+- fix(users): remove stored settings of deleted users
+- fix(trickplay): stop scrubbing from flickering with the fade transition
+
 ## v12.6.0.0 - 2026-11-18
 
 ### Features
@@ -105,17 +120,10 @@
 
 - fix(preview): unify card overlay stacking in Jellyfin 12
 
-## v0.4.0.1 - 2026-09-08
-
-### Fixes
-
-- fix(dependencies): update nanoid to version 3.3.18
-
 ## v0.3.1.1 - 2026-08-08
 
 ### Fixes
 
-- fix(changelog): filter merge commits from release notes
 - fix(navigation): restrict admin link injection to plugin sidebar
 
 ## v0.3.1.0 - 2026-07-31
