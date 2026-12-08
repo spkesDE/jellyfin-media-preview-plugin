@@ -172,3 +172,38 @@ test('backend and frontend defaults remain aligned', async () => {
   assert.match(settingsDefaults, /VideoControlSources: \['local-trailer', 'remote-trailer', 'direct-play'\]/);
   assert.match(settingsDefaults, /AudioControlSources: \['local-trailer', 'remote-trailer', 'direct-play'\]/);
 });
+
+test('runtime bundle stays compatible with Chromium 79 (webOS 6, Jellyfin Media Player)', async () => {
+  const { readdir } = await import('node:fs/promises');
+  const runtimeDirs = [
+    'admin',
+    'cards',
+    'core',
+    'detailPreview',
+    'interaction',
+    'preview',
+    'trailerOverlay',
+    'userPreferences'
+  ];
+  const files = (
+    await Promise.all(
+      runtimeDirs.map(async (dir) =>
+        (await readdir(new URL(`../../src/${dir}/`, import.meta.url)))
+          .filter((name) => name.endsWith('.ts'))
+          .map((name) => `src/${dir}/${name}`)
+      )
+    )
+  ).flat();
+  const sources = await Promise.all(files.map(async (file) => [file, await read(file)]));
+
+  for (const [file, source] of sources) {
+    // Element.replaceChildren needs Chromium 86.
+    assert.doesNotMatch(source, /\.replaceChildren\(/, `${file} uses Element.replaceChildren`);
+    // Compound :not() arguments need Selectors Level 4 (Chromium 88) and make querySelector throw.
+    assert.doesNotMatch(source, /:not\([^)]*[a-z\]][.[#:][^)]*\)/i, `${file} uses a compound :not() argument`);
+  }
+
+  const build = await read('scripts/build.mjs');
+  assert.match(build, /const browserTarget = 'chrome79'/);
+  assert.equal(build.match(/target: browserTarget/g)?.length, 3, 'runtime JS, runtime CSS and config bundle');
+});
