@@ -155,6 +155,36 @@ function getVisibleRowCards(card: HTMLElement, container: HTMLElement): HTMLElem
     .sort((left, right) => left.getBoundingClientRect().left - right.getBoundingClientRect().left);
 }
 
+function getRowWidth(widths: number[], columnGap: number): number {
+  return widths.reduce((sum, width) => sum + width, 0) + columnGap * Math.max(0, widths.length - 1);
+}
+
+/**
+ * Width of the container's first row: the edge every full row ends at. Jellyfin's cards rarely
+ * fill the container exactly, so this is usually a few pixels short of the container width.
+ * Only the first row is measured, which stays cheap in libraries with thousands of cards.
+ */
+function getFirstRowWidth(container: HTMLElement, columnGap: number): number {
+  const widths: number[] = [];
+  let firstTop: number | null = null;
+  for (const child of Array.from(container.children)) {
+    if (!(child instanceof HTMLElement)) {
+      continue;
+    }
+    const rect = child.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      continue;
+    }
+    if (firstTop === null) {
+      firstTop = rect.top;
+    } else if (Math.abs(rect.top - firstTop) > ROW_TOP_TOLERANCE_PX) {
+      break;
+    }
+    widths.push(rect.width);
+  }
+  return getRowWidth(widths, columnGap);
+}
+
 function parsePixels(value: string): number {
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -185,8 +215,12 @@ function planWrappedRow(
       ROW_WIDTH_SLACK_PX
   );
   const columnGap = parsePixels(layout.styles.columnGap);
-  const occupiedWidth = widths.reduce((sum, width) => sum + width, 0) + columnGap * Math.max(0, rowCards.length - 1);
-  const freeWidth = Math.max(0, contentWidth - occupiedWidth);
+  const occupiedWidth = getRowWidth(widths, columnGap);
+  // A widened row ends where full rows end instead of using the leftover space beside them,
+  // so its right edge stays aligned with the rows above and below. A shorter last row may
+  // still grow into free space up to that edge.
+  const alignedWidth = Math.min(contentWidth, Math.max(occupiedWidth, getFirstRowWidth(layout.container, columnGap)));
+  const freeWidth = Math.max(0, alignedWidth - occupiedWidth);
   const requestedGrowth = Math.max(0, desiredCardWidth - cardWidth);
   const requestedCompression = Math.max(0, requestedGrowth - freeWidth);
   const compression = planRowCompression(widths, activeIndex, requestedCompression, config.portraitCardCompressionMode);
