@@ -249,6 +249,30 @@ function mountVideo(
   };
 }
 
+/**
+ * Sizes the YouTube embed to cover `root` like a 16:9 video.
+ *
+ * The stylesheet does this with container query units (Chromium 105+). Older
+ * engines drop those declarations, so webOS 6 (Chromium 79) and Jellyfin Media
+ * Player (Chromium 83) get the same size from script. Returns a cleanup.
+ */
+export function sizeEmbedToCover(root: HTMLElement, iframe: HTMLIFrameElement): () => void {
+  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('width', '1cqw')) {
+    return () => undefined;
+  }
+  if (typeof ResizeObserver !== 'function') {
+    return () => undefined;
+  }
+
+  const observer = new ResizeObserver(() => {
+    const { width, height } = root.getBoundingClientRect();
+    iframe.style.width = `${Math.max(width, (height * 16) / 9)}px`;
+    iframe.style.height = `${Math.max(height, (width * 9) / 16)}px`;
+  });
+  observer.observe(root);
+  return () => observer.disconnect();
+}
+
 function mountYouTube(
   root: HTMLDivElement,
   preview: VideoPreview,
@@ -287,6 +311,7 @@ function mountYouTube(
     }
   });
   root.prepend(iframe);
+  const stopSizing = sizeEmbedToCover(root, iframe);
 
   return {
     play: () => monitor.play(),
@@ -297,6 +322,7 @@ function mountYouTube(
     },
     isMuted: () => isMuted,
     cleanup: () => {
+      stopSizing();
       monitor.cleanup();
       iframe.src = 'about:blank';
       iframe.remove();

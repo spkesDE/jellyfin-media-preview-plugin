@@ -12,7 +12,8 @@
   inset: 0;
   z-index: 1;
   overflow: hidden;
-  /* Lets the embed size itself from the backdrop (cqw/cqh) rather than the window. */
+  /* Lets the embed size itself from the backdrop (cqw/cqh) rather than the window.
+     Engines without container queries get the size from sizeEmbedToCover(). */
   container-type: size;
   opacity: 0;
   pointer-events: none;
