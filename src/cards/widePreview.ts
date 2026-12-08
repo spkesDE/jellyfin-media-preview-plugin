@@ -12,6 +12,7 @@ const SCROLLER_SHIFT_CLASS = 'jmp-wide-preview-scroller-shift';
 const EXPANSION_DURATION_MS = 280;
 const VIEWPORT_GUTTER_PX = 12;
 const ROW_TOP_TOLERANCE_PX = 3;
+const ROW_WIDTH_SLACK_PX = 1;
 const activeWidePreviewStates = new Set<CardState>();
 let viewportResizeFrame: number | null = null;
 let viewportResizeBound = false;
@@ -172,9 +173,16 @@ function planWrappedRow(
   }
 
   const widths = rowCards.map((rowCard) => rowCard.getBoundingClientRect().width);
+  // clientWidth is rounded to whole pixels and can exceed the real width (808 for 807.94).
+  // A row filled to it then overflows by a fraction and the last card wraps, so the plan uses
+  // the fractional width and leaves a little slack.
+  const containerWidth = Math.min(layout.container.clientWidth, layout.container.getBoundingClientRect().width);
   const contentWidth = Math.max(
     0,
-    layout.container.clientWidth - parsePixels(layout.styles.paddingLeft) - parsePixels(layout.styles.paddingRight)
+    containerWidth -
+      parsePixels(layout.styles.paddingLeft) -
+      parsePixels(layout.styles.paddingRight) -
+      ROW_WIDTH_SLACK_PX
   );
   const columnGap = parsePixels(layout.styles.columnGap);
   const occupiedWidth = widths.reduce((sum, width) => sum + width, 0) + columnGap * Math.max(0, rowCards.length - 1);
