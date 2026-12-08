@@ -91,6 +91,19 @@ public sealed class UserPreferenceStore
         }
     }
 
+    /// <summary>Ids of all users with stored preferences.</summary>
+    internal Guid[] GetUserIds()
+    {
+        lock (_syncRoot)
+        {
+            EnsureLoaded();
+            return _preferences!.Keys
+                .Select(key => Guid.TryParse(key, out Guid id) ? id : Guid.Empty)
+                .Where(id => id != Guid.Empty)
+                .ToArray();
+        }
+    }
+
     private static string ToKey(Guid userId) => userId.ToString("N");
 
     private void EnsureLoaded()
