@@ -874,11 +874,16 @@ export function showPreviewFrameLayer(
   }
 
   const immediate = options?.immediate === true;
+  // Fade only when the layer appears. Trickplay calls this for every new frame; fading each
+  // frame in from transparent made scrubbing flicker and kept the picture half transparent
+  // whenever frames changed faster than the transition.
+  const alreadyShown =
+    frame.style.display !== 'none' && frame.style.visibility === 'visible' && frame.style.opacity === '1';
   clearPreviewTransitionTimer(state);
   applyTransitionStyle(frame);
   frame.style.display = '';
   frame.style.visibility = 'visible';
-  if (immediate || !hasPreviewTransition()) {
+  if (immediate || alreadyShown || !hasPreviewTransition()) {
     frame.style.opacity = '1';
     return;
   }
