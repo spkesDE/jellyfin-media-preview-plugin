@@ -29,15 +29,16 @@ split_commits = false
 tag_pattern = "v[0-9].*"
 skip_tags = ""
 ignore_tags = ""
-topo_order = true
+# Order tags by date: with topo_order = true git-cliff lists them by name, so v12.10 sorts before v12.2 and --latest picks the wrong tag.
+topo_order = false
 sort_commits = "oldest"
 
-# Only changes users notice go into the changelog: features, fixes and performance.
+# Only user-facing changes reach the changelog: features, fixes and performance work.
 # Everything else (build, docs, refactor, chore, ci, test, style, deps, release and merge commits,
-# messages without a type) is left out, and so are features and fixes with an internal scope.
-
+# messages without a type) is left out. Changes to the release tooling, CI, docs and dependencies
+# are skipped even when typed feat/fix.
 [[git.commit_parsers]]
-message = '^(feat|fix|perf)\((build|ci|release|manifest|deps|deps-dev)\)!?:'
+message = '^(feat|fix|perf)\((build|ci|release|beta|manifest|changelog|dependabot|readme|docs|deps|deps-dev|dependencies|tooling|dev|test|tests|contracts|format|lint)\)!?:'
 skip = true
 
 [[git.commit_parsers]]
