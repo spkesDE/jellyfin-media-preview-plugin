@@ -9,6 +9,14 @@
   "imageUrl": "https://raw.githubusercontent.com/spkesDE/jellyfin-media-preview-plugin/main/logo.png",
   "versions": [
     {
+      "version": "12.7.1.0",
+      "changelog": "- fix(direct-play): skip server transcodes on engines without H.264\n",
+      "targetAbi": "12.4.0.0",
+      "sourceUrl": "https://github.com/spkesDE/jellyfin-media-preview-plugin/releases/download/v12.7.1.0/MediaPreview.zip",
+      "checksum": "cbea18c7fbdddd65700d6fa140e008ef",
+      "timestamp": "2026-12-08 20:53:46"
+    },
+    {
       "version": "12.7.0.0",
       "changelog": "- fix(compat): open the menu entry and settings dialog on Chromium 79\n- fix(cards): find card images on engines without Selectors Level 4\n- fix(detail-preview): size the YouTube backdrop without container queries\n- fix(styles): keep focus and hover rules working on Chromium 79\n- fix(direct-play): start Direct Play with the saved mute and volume\n- fix(preview): play muted when the browser blocks sound\n- fix(cards): keep the last card in its row when a preview widens\n- fix(cards): keep a widened row aligned with the other rows\n- fix(users): remove stored settings of deleted users\n- fix(trickplay): stop scrubbing from flickering with the fade transition\n",
       "targetAbi": "12.4.0.0",

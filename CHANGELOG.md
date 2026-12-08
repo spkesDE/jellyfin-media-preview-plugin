@@ -1,5 +1,11 @@
 # Changelog
 
+## v12.7.1.0 - 2026-12-08
+
+### Fixes
+
+- fix(direct-play): skip server transcodes on engines without H.264
+
 ## v12.7.0.0 - 2026-12-08
 
 ### Fixes
