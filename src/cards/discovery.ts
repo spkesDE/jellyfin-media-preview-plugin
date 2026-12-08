@@ -303,7 +303,11 @@ export function getCardImageElement(card: Element | null): HTMLElement | null {
     '.cardPadder',
 
     // Generic fallback. Overlay links are intentionally last.
-    '.cardImageContainer:not(a[href*="#/details?id="])',
+    // Skips overlay links (an `a` whose href is a details link). Written as a
+    // list of two simple `:not()` arguments: a compound argument needs
+    // Selectors Level 4 (Chromium 88+) and throws on webOS 6 (Chromium 79)
+    // and Jellyfin Media Player (Chromium 83).
+    '.cardImageContainer:not(a), .cardImageContainer:not([href*="#/details?id="])',
     '.cardImageContainer',
 
     // Last resort only. Third-party overlays can contain decorative images
