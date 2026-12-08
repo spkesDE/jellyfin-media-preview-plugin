@@ -6,6 +6,10 @@ import { build as viteBuild } from 'vite';
 
 const isWatch = process.argv.includes('--watch');
 const isProduction = !isWatch;
+// Oldest supported engine: webOS 6 (Chromium 79). Jellyfin Media Player 1.x
+// embeds QtWebEngine 5.15 (Chromium 83). Lowers syntax such as `?.` and `??`
+// and CSS such as `inset`.
+const browserTarget = 'chrome79';
 
 const cssTextPlugin = {
   name: 'css-text',
@@ -18,7 +22,8 @@ const cssTextPlugin = {
       const source = await readFile(args.path, 'utf8');
       const result = await esbuild.transform(source, {
         loader: 'css',
-        minify: isProduction
+        minify: isProduction,
+        target: browserTarget
       });
 
       return {
@@ -72,7 +77,7 @@ function injectEmittedCss(styleId) {
 const sharedOptions = {
   bundle: true,
   format: 'iife',
-  target: 'es2020',
+  target: browserTarget,
   minify: isProduction,
   sourcemap: !isProduction,
   legalComments: 'inline'
@@ -96,7 +101,7 @@ const configBuild = () =>
     },
     plugins: [vue(), injectEmittedCss('media-preview-component-styles')],
     build: {
-      target: 'es2020',
+      target: browserTarget,
       outDir: 'dist',
       emptyOutDir: false,
       minify: isProduction,
@@ -130,6 +135,13 @@ if (isWatch) {
   }
   if (!trimmedConfigBundle.startsWith('"use strict";') || !trimmedConfigBundle.endsWith('})();')) {
     throw new Error('The production configuration bundle failed embedded content boundary validation.');
+  }
+
+  for (const fileName of ['mediapreview.bundle.js', 'config.bundle.js']) {
+    const source = fileName === 'config.bundle.js' ? configBundle : await readFile(path.join('dist', fileName), 'utf8');
+    if (/\bprocess(?:\.env|\[)/.test(source)) {
+      throw new Error(`${fileName} contains a Node.js process reference that is unavailable in Jellyfin clients.`);
+    }
   }
 
   await Promise.all([
