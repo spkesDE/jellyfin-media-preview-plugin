@@ -7,6 +7,7 @@ import { postJson, requestJson } from '../core/request';
 import { extractYouTubeVideoId } from '../trailerOverlay/youtube';
 import type { JellyfinItem, JellyfinMediaSource, JellyfinRemoteTrailer } from '../types/jellyfin';
 import type { AspectRatio, TrailerCandidate, TrailerInfo, TrailerPreview } from '../types/preview';
+import { canPlayH264 } from './mediaSupport';
 
 const SUPPORTED_VIDEO_CONTAINERS = new Set(['mp4', 'm4v', 'webm', 'ogg', 'ogv', 'mov']);
 const UNAVAILABLE_TRAILER_CACHE_WAIT_MS = 1500;
@@ -264,6 +265,10 @@ export function buildLocalTrailerTranscodeUrl(
   mediaSource: JellyfinMediaSource | null | undefined,
   aspectRatio: AspectRatio
 ): string | null {
+  // The transcode is H.264 MP4, which some embedded engines cannot play at all.
+  if (!canPlayH264()) {
+    return null;
+  }
   const previewSize = getTrailerPreviewPixelSize(aspectRatio);
   return buildApiUrl(`Videos/${encodeURIComponent(itemId)}/stream.mp4`, {
     mediaSourceId: mediaSource?.Id,
@@ -324,7 +329,10 @@ export function normalizeLocalTrailerCandidate(trailerItem: JellyfinItem | null 
 
   const mediaSources = Array.isArray(trailerItem.MediaSources) ? trailerItem.MediaSources : [];
   const playableMediaSource = mediaSources.find((mediaSource) => {
-    return !!buildLocalTrailerTranscodeUrl(trailerItem.Id!, mediaSource, getMediaSourceAspectRatio(mediaSource));
+    return (
+      !!buildLocalTrailerStreamUrl(trailerItem.Id!, mediaSource) ||
+      !!buildLocalTrailerTranscodeUrl(trailerItem.Id!, mediaSource, getMediaSourceAspectRatio(mediaSource))
+    );
   });
 
   if (!playableMediaSource) {

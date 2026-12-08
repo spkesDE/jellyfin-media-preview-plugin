@@ -6,6 +6,7 @@ import { postJsonForResult, requestJson } from '../core/request';
 import type { JellyfinItem, JellyfinMediaSource, JellyfinPlaybackInfoResponse } from '../types/jellyfin';
 import type { AspectRatio, DirectPlayPreview, TrailerCandidate } from '../types/preview';
 import { adjustStartForSegments, getMediaSegments, type MediaSegment } from './mediaSegments';
+import { canPlayH264, canPlayMediaType } from './mediaSupport';
 
 const SUPPORTED_DIRECT_PLAY_CONTAINERS = new Set(['mp4', 'm4v', 'webm', 'ogg', 'ogv', 'mov']);
 const FAILED_DIRECT_PLAY_RETRY_MS = 2 * 60 * 1000;
@@ -147,17 +148,19 @@ export function createDirectPlayCandidate(
         })
       : null;
   const transcodeVideoBitrate = Math.max(250, Number(config.directPlayTranscodeVideoBitrateKbps) || 1500) * 1000;
-  const transcodeSrc = config.directPlayTranscodeFallbackEnabled
-    ? buildApiUrl(`Videos/${encodeURIComponent(item.Id)}/stream.mp4`, {
-        mediaSourceId: mediaSource.Id,
-        VideoCodec: 'h264',
-        AudioCodec: 'aac',
-        MaxHeight: Math.max(240, Number(config.directPlayTranscodeMaxHeight) || 480),
-        VideoBitRate: transcodeVideoBitrate,
-        MaxStreamingBitrate: transcodeVideoBitrate + 128_000,
-        StartTimeTicks: Math.floor(startSeconds * 10_000_000)
-      })
-    : null;
+  // The transcode is always H.264 MP4: useless, and a wasted ffmpeg start, where H.264 cannot play.
+  const transcodeSrc =
+    config.directPlayTranscodeFallbackEnabled && canPlayH264()
+      ? buildApiUrl(`Videos/${encodeURIComponent(item.Id)}/stream.mp4`, {
+          mediaSourceId: mediaSource.Id,
+          VideoCodec: 'h264',
+          AudioCodec: 'aac',
+          MaxHeight: Math.max(240, Number(config.directPlayTranscodeMaxHeight) || 480),
+          VideoBitRate: transcodeVideoBitrate,
+          MaxStreamingBitrate: transcodeVideoBitrate + 128_000,
+          StartTimeTicks: Math.floor(startSeconds * 10_000_000)
+        })
+      : null;
   const sources = Array.from(
     new Set([directSrc, remuxSrc || null, transcodeSrc].filter((value): value is string => !!value))
   );
@@ -180,67 +183,66 @@ export function createDirectPlayCandidate(
   };
 }
 
-function canPlay(probe: HTMLVideoElement, type: string): boolean {
-  try {
-    return probe.canPlayType(type) !== '';
-  } catch {
-    return false;
-  }
-}
-
 /**
  * A minimal device profile describing what this browser can decode. Jellyfin uses it to decide
  * whether the original file plays as is, can be remuxed (stream copy) or needs a transcode.
  */
 export function buildPreviewDeviceProfile(): Record<string, unknown> {
-  const probe = document.createElement('video');
-  const mp4VideoCodecs = ['h264'];
+  const mp4VideoCodecs: string[] = [];
+  if (canPlayH264()) {
+    mp4VideoCodecs.push('h264');
+  }
   if (
-    canPlay(probe, 'video/mp4; codecs="hvc1.1.6.L120.90"') ||
-    canPlay(probe, 'video/mp4; codecs="hev1.1.6.L120.90"')
+    canPlayMediaType('video/mp4; codecs="hvc1.1.6.L120.90"') ||
+    canPlayMediaType('video/mp4; codecs="hev1.1.6.L120.90"')
   ) {
     mp4VideoCodecs.push('hevc');
   }
-  if (canPlay(probe, 'video/mp4; codecs="av01.0.08M.08"')) {
+  if (canPlayMediaType('video/mp4; codecs="av01.0.08M.08"')) {
     mp4VideoCodecs.push('av1');
   }
-  if (canPlay(probe, 'video/mp4; codecs="vp09.00.10.08"')) {
+  if (canPlayMediaType('video/mp4; codecs="vp09.00.10.08"')) {
     mp4VideoCodecs.push('vp9');
   }
 
   const mp4AudioCodecs = ['aac'];
-  if (canPlay(probe, 'audio/mpeg')) {
+  if (canPlayMediaType('audio/mpeg')) {
     mp4AudioCodecs.push('mp3');
   }
-  if (canPlay(probe, 'audio/mp4; codecs="opus"')) {
+  if (canPlayMediaType('audio/mp4; codecs="opus"')) {
     mp4AudioCodecs.push('opus');
   }
-  if (canPlay(probe, 'audio/mp4; codecs="flac"')) {
+  if (canPlayMediaType('audio/mp4; codecs="flac"')) {
     mp4AudioCodecs.push('flac');
   }
-  if (canPlay(probe, 'audio/mp4; codecs="ac-3"')) {
+  if (canPlayMediaType('audio/mp4; codecs="ac-3"')) {
     mp4AudioCodecs.push('ac3');
   }
-  if (canPlay(probe, 'audio/mp4; codecs="ec-3"')) {
+  if (canPlayMediaType('audio/mp4; codecs="ec-3"')) {
     mp4AudioCodecs.push('eac3');
   }
 
   const webmVideoCodecs = ['vp8', 'vp9', 'av1'].filter((codec) =>
-    canPlay(probe, `video/webm; codecs="${codec === 'av1' ? 'av01.0.08M.08' : codec}"`)
+    canPlayMediaType(`video/webm; codecs="${codec === 'av1' ? 'av01.0.08M.08' : codec}"`)
   );
-  const webmAudioCodecs = ['opus', 'vorbis'].filter((codec) => canPlay(probe, `audio/webm; codecs="${codec}"`));
+  const webmAudioCodecs = ['opus', 'vorbis'].filter((codec) => canPlayMediaType(`audio/webm; codecs="${codec}"`));
 
   return {
     Name: 'Jellyfin Media Preview',
     MaxStreamingBitrate: REMUX_MAX_STREAMING_BITRATE,
     MaxStaticBitrate: REMUX_MAX_STREAMING_BITRATE,
+    // An empty VideoCodec means "any codec" to Jellyfin, so MP4 is only listed with a codec.
     DirectPlayProfiles: [
-      {
-        Container: 'mp4,m4v,mov',
-        Type: 'Video',
-        VideoCodec: mp4VideoCodecs.join(','),
-        AudioCodec: mp4AudioCodecs.join(',')
-      },
+      ...(mp4VideoCodecs.length
+        ? [
+            {
+              Container: 'mp4,m4v,mov',
+              Type: 'Video',
+              VideoCodec: mp4VideoCodecs.join(','),
+              AudioCodec: mp4AudioCodecs.join(',')
+            }
+          ]
+        : []),
       ...(webmVideoCodecs.length
         ? [
             {
@@ -252,17 +254,19 @@ export function buildPreviewDeviceProfile(): Record<string, unknown> {
           ]
         : [])
     ],
-    TranscodingProfiles: [
-      {
-        Container: 'mp4',
-        Type: 'Video',
-        VideoCodec: mp4VideoCodecs.join(','),
-        AudioCodec: 'aac',
-        Protocol: 'http',
-        Context: 'Streaming',
-        MaxAudioChannels: '2'
-      }
-    ],
+    TranscodingProfiles: mp4VideoCodecs.length
+      ? [
+          {
+            Container: 'mp4',
+            Type: 'Video',
+            VideoCodec: mp4VideoCodecs.join(','),
+            AudioCodec: 'aac',
+            Protocol: 'http',
+            Context: 'Streaming',
+            MaxAudioChannels: '2'
+          }
+        ]
+      : [],
     ContainerProfiles: [],
     CodecProfiles: [],
     SubtitleProfiles: []
@@ -433,8 +437,16 @@ export async function getDirectPlayPreview(
     const needsServerHelp = !!mediaSource && !SUPPORTED_DIRECT_PLAY_CONTAINERS.has(getContainer(mediaSource) || '');
     const segments = await segmentsPromise;
     const startSeconds = getDirectPlayStartSeconds(item, resumePositionTicks, segments);
+    // A remux or transcode ends as H.264 MP4; without H.264 it would only start ffmpeg for nothing.
+    const canUseServerHelp = canPlayH264();
+    if (needsServerHelp && !canUseServerHelp) {
+      debugLog('Skipping the Direct Play remux and transcode because this browser cannot play H.264 video.', {
+        itemId,
+        container: getContainer(mediaSource)
+      });
+    }
     const remuxSrc =
-      mediaSource && needsServerHelp && config.directPlayRemuxEnabled
+      mediaSource && needsServerHelp && canUseServerHelp && config.directPlayRemuxEnabled
         ? await resolveRemuxSrc(item, mediaSource, userId, startSeconds)
         : null;
     const candidate = mediaSource
