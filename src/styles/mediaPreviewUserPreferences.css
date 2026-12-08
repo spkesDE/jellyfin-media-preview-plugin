@@ -79,7 +79,11 @@
   padding: 0.5rem;
 }
 
-.jmp-prefs-close:hover,
+.jmp-prefs-close:hover {
+  background: var(--jmp-prefs-hover);
+}
+
+/* Kept apart from :hover: Chromium < 86 drops a whole rule over :focus-visible. */
 .jmp-prefs-close:focus-visible {
   background: var(--jmp-prefs-hover);
 }
