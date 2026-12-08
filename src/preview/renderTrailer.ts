@@ -34,18 +34,9 @@ import type { MediaControlSource } from '../types/config';
 import type { CardState } from '../types/state';
 import { rememberUserAudioChange } from '../userPreferences/api';
 
-export function updateTrailerAudioState(
-  mediaElement: HTMLVideoElement | HTMLIFrameElement | null,
-  forceMuted = false
-): void {
+/** Applies the current mute and volume setting; trailers and Direct Play share it. */
+export function updateTrailerAudioState(mediaElement: HTMLVideoElement | HTMLIFrameElement | null): void {
   if (!(mediaElement instanceof HTMLVideoElement)) {
-    return;
-  }
-
-  if (forceMuted) {
-    mediaElement.volume = 0;
-    mediaElement.muted = true;
-    mediaElement.defaultMuted = true;
     return;
   }
 
@@ -331,7 +322,7 @@ export function applyTrailerPreview(
     mediaElement.loop = !isDirectPlay;
     mediaElement.defaultPlaybackRate = playbackRate;
     mediaElement.playbackRate = playbackRate;
-    updateTrailerAudioState(mediaElement, isDirectPlay);
+    updateTrailerAudioState(mediaElement);
     mediaElement.onplay = () => syncTrailerMediaControls(state);
     mediaElement.onpause = () => syncTrailerMediaControls(state);
     mediaElement.onvolumechange = () => {
@@ -414,7 +405,7 @@ export function applyTrailerPreview(
         mediaElement.load();
         mediaElement.defaultPlaybackRate = playbackRate;
         mediaElement.playbackRate = playbackRate;
-        updateTrailerAudioState(mediaElement, isDirectPlay);
+        updateTrailerAudioState(mediaElement);
         const fallbackPromise = mediaElement.play();
         if (fallbackPromise && typeof fallbackPromise.catch === 'function') {
           fallbackPromise.catch((error) => {
