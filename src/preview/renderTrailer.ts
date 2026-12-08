@@ -47,6 +47,27 @@ export function updateTrailerAudioState(mediaElement: HTMLVideoElement | HTMLIFr
   mediaElement.defaultMuted = !canUseAudio;
 }
 
+/**
+ * Plays a preview video. When the browser refuses playback with sound (its autoplay
+ * policy rejects with NotAllowedError), the video plays muted instead of not at all.
+ * The fallback is not saved as the user's mute setting.
+ */
+export function playPreviewVideo(video: HTMLVideoElement): Promise<void> {
+  const attempt = video.play();
+  if (!attempt || typeof attempt.catch !== 'function') {
+    return Promise.resolve();
+  }
+
+  return attempt.catch((error: unknown) => {
+    if (video.muted || (error as { name?: string } | null)?.name !== 'NotAllowedError') {
+      throw error;
+    }
+    debugLog('Playback with sound was blocked; playing the preview muted.');
+    video.muted = true;
+    return video.play();
+  });
+}
+
 export function canPlayTrailerAudio(): boolean {
   const browserActivation = window.navigator.userActivation?.hasBeenActive;
   return !!config.trailerAudioEnabled && (runtimeState.pageHasUserActivation || !!browserActivation);
@@ -406,17 +427,14 @@ export function applyTrailerPreview(
         mediaElement.defaultPlaybackRate = playbackRate;
         mediaElement.playbackRate = playbackRate;
         updateTrailerAudioState(mediaElement);
-        const fallbackPromise = mediaElement.play();
-        if (fallbackPromise && typeof fallbackPromise.catch === 'function') {
-          fallbackPromise.catch((error) => {
-            debugLog('Transcoded video autoplay failed.', {
-              itemId: preview.itemId,
-              source: preview.source,
-              provider: trailer.provider,
-              error
-            });
+        playPreviewVideo(mediaElement).catch((error) => {
+          debugLog('Transcoded video autoplay failed.', {
+            itemId: preview.itemId,
+            source: preview.source,
+            provider: trailer.provider,
+            error
           });
-        }
+        });
         return;
       }
 
@@ -463,17 +481,14 @@ export function applyTrailerPreview(
       state.trailerPlaybackStartedAt = Date.now();
     }
 
-    const playPromise = mediaElement.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch((error) => {
-        debugLog('Video preview autoplay failed.', {
-          itemId: preview.itemId,
-          source: preview.source,
-          provider: trailer.provider,
-          error
-        });
+    playPreviewVideo(mediaElement).catch((error) => {
+      debugLog('Video preview autoplay failed.', {
+        itemId: preview.itemId,
+        source: preview.source,
+        provider: trailer.provider,
+        error
       });
-    }
+    });
   }
 
   hideProgress(state);

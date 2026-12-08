@@ -83,6 +83,32 @@ describe('preview audio', () => {
     expect([directPlay.muted, directPlay.volume]).toEqual([trailer.muted, trailer.volume]);
   });
 
+  it('plays muted when the browser blocks playback with sound', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValueOnce(new DOMException('blocked', 'NotAllowedError'))
+      .mockResolvedValue(undefined);
+
+    const video = renderVideo('direct-play');
+    await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+
+    expect(video.muted).toBe(true);
+    expect(config.trailerAudioEnabled).toBe(true);
+  });
+
+  it('does not retry muted for other playback errors', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValue(new DOMException('aborted', 'AbortError'));
+
+    const video = renderVideo('direct-play');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(video.muted).toBe(false);
+  });
+
   it('keeps Direct Play muted when the saved setting is muted', () => {
     config.trailerAudioEnabled = false;
 

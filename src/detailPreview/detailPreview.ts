@@ -5,7 +5,7 @@ import { debugLog } from '../core/logger';
 import { requestJson } from '../core/request';
 import { isDataSaverActive, prefersReducedMotion } from '../core/userEnvironment';
 import { getDirectPlayPreview } from '../preview/directPlay';
-import { canPlayTrailerAudio } from '../preview/renderTrailer';
+import { canPlayTrailerAudio, playPreviewVideo } from '../preview/renderTrailer';
 import { getTrailerPreview, markVideoTrailerUnavailable, markYouTubeTrailerUnavailable } from '../preview/trailer';
 import { releaseVideoSource, setVideoSource } from '../preview/transcodeSessions';
 import {
@@ -217,7 +217,7 @@ function mountVideo(
       usedFallback = true;
       setVideoSource(video, trailer.fallbackSrc);
       video.load();
-      void video.play().catch(() => undefined);
+      void playPreviewVideo(video).catch(() => undefined);
       return;
     }
     if (!isDirectPlay) {
@@ -230,10 +230,10 @@ function mountVideo(
     setVideoSource(video, trailer.src);
   }
   root.prepend(video);
-  void video.play().catch(() => undefined);
+  void playPreviewVideo(video).catch(() => undefined);
 
   return {
-    play: () => void video.play().catch(() => undefined),
+    play: () => void playPreviewVideo(video).catch(() => undefined),
     pause: () => video.pause(),
     setMuted: (value) => {
       video.muted = value;
