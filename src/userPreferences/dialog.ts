@@ -6,6 +6,7 @@ import {
 } from '../constants';
 // `?inline` gives the CSS as text in both the runtime and the admin page bundle.
 import { t } from '../core/i18n';
+import { replaceChildNodes } from '../core/dom';
 import userPreferencesStyles from '../styles/mediaPreviewUserPreferences.css?inline';
 import {
   flushPendingAudioSave,
@@ -335,6 +336,6 @@ export async function openUserPreferencesDialog(profile?: UserPreferencesProfile
     renderForm(dialog, response, profile, close);
   } catch {
     if (!backdrop.isConnected) return;
-    loading.replaceChildren(createElement('span', 'jmp-prefs-status is-error', t('couldNotLoad')));
+    replaceChildNodes(loading, createElement('span', 'jmp-prefs-status is-error', t('couldNotLoad')));
   }
 }

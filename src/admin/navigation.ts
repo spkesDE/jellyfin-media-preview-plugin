@@ -6,6 +6,7 @@ import {
   PLUGIN_ICON
 } from '../constants';
 import { config } from '../config';
+import { replaceChildNodes } from '../core/dom';
 import { runtimeState } from '../runtime';
 import { preloadUserPreferences } from '../userPreferences/api';
 import { openUserPreferencesDialog } from '../userPreferences/dialog';
@@ -130,7 +131,7 @@ export function updateAdminNavigationEntry(entry: Element): void {
 
   const icon = entry.querySelector('.MuiListItemIcon-root');
   if (icon && icon.textContent !== PLUGIN_ICON) {
-    icon.replaceChildren(createPluginIcon());
+    replaceChildNodes(icon, createPluginIcon());
   }
 
   const labelSelectors = [
@@ -202,7 +203,7 @@ export function ensureUserSettingsMenuEntry(): void {
     entry.classList.remove('Mui-focusVisible', 'Mui-selected');
     const icon = entry.querySelector('.MuiListItemIcon-root');
     if (icon) {
-      icon.replaceChildren(createPluginIcon());
+      replaceChildNodes(icon, createPluginIcon());
     }
     setEntryLabel(entry, ['.MuiListItemText-primary', '.MuiTypography-root']);
     entry.addEventListener('click', (event) => {
